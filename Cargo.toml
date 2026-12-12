@@ -17,3 +17,7 @@ toml = "1.2.3"
 [build-dependencies]
 anyhow = "1.0.105"
 prost-build = "0.14.6"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
