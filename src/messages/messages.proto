@@ -5,5 +5,4 @@ package banserv.messages;
 message BanRequest {
   string  IpAddress  =  1;
   string  Timestamp  =  2;
-  uint32  Nonce      =  3;
 }

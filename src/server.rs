@@ -19,7 +19,7 @@ pub async fn start_server(args: &StartServerArgs) -> anyhow::Result<()> {
 }
 
 async fn handle_recv(sock: UdpSocket, hmac_key: [u8; 32]) -> anyhow::Result<()> {
-    let mut seen_nonces = HashMap::<u32, ()>::default();
+    let mut seen_timestamps = HashMap::<Timestamp, ()>::default();
     let mut buf = [0; 128];
     loop {
         let (len, _) = sock.recv_from(&mut buf).await?;
@@ -41,9 +41,6 @@ async fn handle_recv(sock: UdpSocket, hmac_key: [u8; 32]) -> anyhow::Result<()> 
             Ok(ban_request) => ban_request,
             Err(_) => continue,
         };
-        if seen_nonces.contains_key(&ban_request.nonce) {
-            continue;
-        }
 
         let now = Timestamp::now();
         let request_timestamp: Timestamp = match ban_request.timestamp.parse() {
@@ -57,9 +54,12 @@ async fn handle_recv(sock: UdpSocket, hmac_key: [u8; 32]) -> anyhow::Result<()> 
         if now.duration_since(request_timestamp) > SignedDuration::new(15, 0) {
             continue;
         }
+        if seen_timestamps.contains_key(&request_timestamp) {
+            continue;
+        }
 
         let now = Timestamp::now().round(Unit::Second)?;
         println!("{} ban {}", now, ban_request.ip_address);
-        seen_nonces.insert(ban_request.nonce, ());
+        seen_timestamps.insert(request_timestamp, ());
     }
 }
