@@ -5,9 +5,7 @@ use prost::Message;
 use rand::Rng;
 use serde::Deserialize;
 use std::{
-    fs,
-    net::SocketAddr,
-    time::{SystemTime, UNIX_EPOCH},
+    fs, net::{IpAddr, SocketAddr}, time::{SystemTime, UNIX_EPOCH},
 };
 use tokio::net::UdpSocket;
 
@@ -24,6 +22,10 @@ struct Cli {
 #[derive(Subcommand)]
 enum Commands {
     GenerateHMACKey,
+    Ban {
+        #[arg(long)]
+        ip_address: String,
+    },
     Debug {
         #[command(subcommand)]
         command: DebugCommands,
@@ -80,6 +82,27 @@ async fn main() -> anyhow::Result<()> {
                 rand::rng().fill_bytes(&mut key);
                 let key_b64 = BASE64_STANDARD.encode(key);
                 println!("{}", key_b64);
+            }
+            Commands::Ban { ip_address } => {
+                let ip_address = ip_address.parse::<IpAddr>()?;
+                let ban_request = messages::BanRequest {
+                    nonce: rand::random(),
+                    timestamp: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+                    ip_address: ip_address.to_string(),
+                };
+                let ban_request = ban_request.encode_to_vec();
+
+                let message_hmac = blake3::keyed_hash(&hmac_key, ban_request.as_slice());
+                let message_hmac = message_hmac.as_slice();
+
+                let mut packet = Vec::<u8>::new();
+                packet.extend_from_slice(message_hmac);
+                packet.extend_from_slice(ban_request.as_slice());
+
+                let remote_addr = "127.0.0.1:9999".parse::<SocketAddr>()?;
+                let sock = UdpSocket::bind("0.0.0.0:0".parse::<SocketAddr>()?).await?;
+                sock.connect(remote_addr).await?;
+                sock.send(&packet).await?;
             }
             Commands::Debug { command } => match command {
                 DebugCommands::Send => {
