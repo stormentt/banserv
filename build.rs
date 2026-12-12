@@ -1,4 +1,4 @@
 fn main() -> anyhow::Result<()> {
-    prost_build::compile_protos(&["protos/messages.proto"], &["src/"])?;
+    prost_build::compile_protos(&["messages.proto"], &["src/messages/"])?;
     Ok(())
 }

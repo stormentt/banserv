@@ -9,7 +9,7 @@ use std::{
 };
 use tokio::net::UdpSocket;
 
-mod cmd;
+mod server;
 pub mod messages;
 
 #[derive(Parser)]
@@ -69,12 +69,12 @@ async fn main() -> anyhow::Result<()> {
 
     match &cli.command {
         None => {
-            let args = cmd::server::StartServerArgs {
+            let args = server::StartServerArgs {
                 listen_addr: "127.0.0.1:9999".parse::<SocketAddr>()?,
                 hmac_key,
             };
 
-            cmd::server::start_server(&args).await?;
+            server::start_server(&args).await?;
         }
         Some(subcmd) => match subcmd {
             Commands::GenerateHMACKey => {
