@@ -1,0 +1,19 @@
+[package]
+name = "banserv-rs"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+base64 = "0.23.1"
+blake3 = "1.8.9"
+clap = { version = "4.6.10", features = ["derive"] }
+prost = "0.14.6"
+rand = "0.10.5"
+serde = { version = "1.0.230", features = ["derive"] }
+tokio = { version = "1.54.2", features = ["full"] }
+toml = "1.2.3"
+
+[build-dependencies]
+anyhow = "1.0.105"
+prost-build = "0.14.6"
