@@ -25,16 +25,7 @@ enum Commands {
     Ban {
         #[arg(long)]
         ip_address: String,
-    },
-    Debug {
-        #[command(subcommand)]
-        command: DebugCommands,
-    },
-}
-
-#[derive(Subcommand)]
-enum DebugCommands {
-    Send,
+    }
 }
 
 #[derive(Deserialize)]
@@ -114,29 +105,6 @@ async fn main() -> anyhow::Result<()> {
                 sock.connect(remote_addr).await?;
                 sock.send(&packet).await?;
             }
-            Commands::Debug { command } => match command {
-                DebugCommands::Send => {
-                    let ban_request = messages::BanRequest {
-                        nonce: 1u32,
-                        timestamp: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
-                        ip_address: String::from("4.4.4.4"),
-                    };
-                    let ban_request = ban_request.encode_to_vec();
-
-                    let message_hmac = blake3::keyed_hash(&hmac_key, ban_request.as_slice());
-                    let message_hmac = message_hmac.as_slice();
-
-                    let mut packet = Vec::<u8>::new();
-                    packet.extend_from_slice(message_hmac);
-                    packet.extend_from_slice(ban_request.as_slice());
-
-                    let remote_addr = "127.0.0.1:9999".parse::<SocketAddr>()?;
-                    let sock = UdpSocket::bind("0.0.0.0:0".parse::<SocketAddr>()?).await?;
-                    sock.connect(remote_addr).await?;
-                    let len = sock.send(&packet).await?;
-                    println!("sent {} bytes", len)
-                }
-            },
         },
     }
 
