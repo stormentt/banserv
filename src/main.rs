@@ -40,6 +40,8 @@ enum DebugCommands {
 #[derive(Deserialize)]
 struct Config {
     hmac_key: String,
+    remote_address: Option<SocketAddr>,
+    listen_address: Option<SocketAddr>
 }
 
 #[tokio::main]
@@ -69,8 +71,12 @@ async fn main() -> anyhow::Result<()> {
 
     match &cli.command {
         None => {
+            if config.listen_address.is_none() {
+                return Err(anyhow!("no listen_address provided in config"))
+            }
+
             let args = server::StartServerArgs {
-                listen_addr: "127.0.0.1:9999".parse::<SocketAddr>()?,
+                listen_addr: config.listen_address.unwrap(),
                 hmac_key,
             };
 
@@ -84,6 +90,10 @@ async fn main() -> anyhow::Result<()> {
                 println!("{}", key_b64);
             }
             Commands::Ban { ip_address } => {
+                if config.remote_address.is_none() {
+                    return Err(anyhow!("no remote_address provided in config"))
+                }
+
                 let ip_address = ip_address.parse::<IpAddr>()?;
                 let ban_request = messages::BanRequest {
                     nonce: rand::random(),
@@ -99,7 +109,7 @@ async fn main() -> anyhow::Result<()> {
                 packet.extend_from_slice(message_hmac);
                 packet.extend_from_slice(ban_request.as_slice());
 
-                let remote_addr = "127.0.0.1:9999".parse::<SocketAddr>()?;
+                let remote_addr = config.remote_address.unwrap();
                 let sock = UdpSocket::bind("0.0.0.0:0".parse::<SocketAddr>()?).await?;
                 sock.connect(remote_addr).await?;
                 sock.send(&packet).await?;
