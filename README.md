@@ -40,7 +40,7 @@ failregex = ^%(__prefix_line)sban <HOST>(?:\s.*)?$
 ignoreregex =
 journalmatch = _SYSTEMD_UNIT=banserv.service
 
-# /etc/fail2ban/jaild/banserv.local
+# /etc/fail2ban/jail.d/banserv.local
 [banserv]
 enabled = true
 filter = banserv
