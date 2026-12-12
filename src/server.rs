@@ -2,7 +2,7 @@ use crate::messages::BanRequest;
 
 use std::{collections::HashMap, net::SocketAddr};
 
-use jiff::{SignedDuration, Timestamp, Unit};
+use jiff::{SignedDuration, Timestamp};
 use prost::Message;
 use tokio::net::UdpSocket;
 
@@ -58,8 +58,7 @@ async fn handle_recv(sock: UdpSocket, hmac_key: [u8; 32]) -> anyhow::Result<()> 
             continue;
         }
 
-        let now = Timestamp::now().round(Unit::Second)?;
-        println!("{} ban {}", now, ban_request.ip_address);
+        println!("ban {}", ban_request.ip_address);
         seen_timestamps.insert(request_timestamp, ());
     }
 }

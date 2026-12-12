@@ -45,7 +45,7 @@ async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     let config = {
-        let config_toml = fs::read_to_string("config.toml")?;
+        let config_toml = fs::read_to_string("/etc/banserv/config.toml")?;
         let config: Config = toml::from_str(config_toml.as_str())?;
         config
     };
