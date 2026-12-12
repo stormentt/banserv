@@ -26,3 +26,38 @@ Configure fail2ban or similar software to watch this log and ban the offending i
 
 # Client mode
 Running `banserv ban --ip-address <IP>` will send a ban request packet to the configured server. This supports ipv4 and ipv6.
+
+# Example Fail2ban config
+On your front door:
+```INI
+# /etc/fail2ban/filter.d/banserv.conf
+[INCLUDES]
+before = common.conf
+
+[Definition]
+_daemon = banserv
+failregex = ^%(__prefix_line)sban <HOST>(?:\s.*)?$
+ignoreregex =
+journalmatch = _SYSTEMD_UNIT=banserv.service
+
+# /etc/fail2ban/jaild/banserv.local
+[banserv]
+enabled = true
+filter = banserv
+backend = systemd
+bantime = 1w
+findtime = 1d
+maxretry = 1
+banaction = ufw
+banaction_allports = ufw
+```
+
+On your backend server:
+```INI
+# /etc/fail2ban/action.d/banserv.conf
+[Definition]
+norestored = 1
+actionban = /usr/local/bin/banserv ban --ip-address="<ip>"
+```
+
+Now jails on the backend server can remotely ban ip addresses on the front door server by using the banserv action.
