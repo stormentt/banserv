@@ -93,9 +93,7 @@ async fn main() -> anyhow::Result<()> {
                 let ip_address = ip_address.parse::<IpAddr>()?;
                 let ban_request = messages::BanRequest {
                     nonce: rand::random(),
-                    timestamp: Timestamp::now()
-                        .checked_sub(jiff::Span::new().seconds(14))?
-                        .to_string(),
+                    timestamp: Timestamp::now().to_string(),
                     ip_address: ip_address.to_string(),
                 };
                 let ban_request = ban_request.encode_to_vec();
