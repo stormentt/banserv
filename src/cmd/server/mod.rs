@@ -29,14 +29,14 @@ pub async fn start_server(args: &StartServerArgs) -> anyhow::Result<()> {
     let send_sock = sock.clone();
     let send_ctx = ServerCtx {
         sock: send_sock,
-        hmac_key: args.hmac_key.clone(),
+        hmac_key: args.hmac_key,
     };
     tokio::spawn(async move { handle_send(send_ctx, rx).await });
 
     let recv_sock = sock.clone();
     let recv_ctx = ServerCtx {
         sock: recv_sock,
-        hmac_key: args.hmac_key.clone(),
+        hmac_key: args.hmac_key,
     };
     tokio::spawn(async move { handle_recv(recv_ctx, tx, stop_tx).await });
 
@@ -73,15 +73,15 @@ async fn handle_recv(
 
         println!("whole message: {:?}", &buf[0..len]);
 
-        let hmac_key_b64 = BASE64_STANDARD.encode(&ctx.hmac_key);
+        let hmac_key_b64 = BASE64_STANDARD.encode(ctx.hmac_key);
         println!("handle_recv: hmac key {}", hmac_key_b64);
 
         let message_mac = &buf[0..HMAC_LENGTH];
-        println!("message_mac: {:?}", &message_mac);
+        println!("message_mac: {:?}", message_mac);
         let message_mac = blake3::Hash::from_slice(message_mac)?;
 
         let message_contents = &buf[HMAC_LENGTH..len];
-        println!("message_contents: {:?}", &message_contents);
+        println!("message_contents: {:?}", message_contents);
         let computed_mac = blake3::keyed_hash(&ctx.hmac_key, message_contents);
 
         if message_mac != computed_mac {

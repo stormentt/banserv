@@ -65,7 +65,7 @@ async fn main() -> anyhow::Result<()> {
         None => {
             let args = cmd::server::StartServerArgs {
                 listen_addr: "127.0.0.1:9999".parse::<SocketAddr>()?,
-                hmac_key: hmac_key,
+                hmac_key,
             };
 
             cmd::server::start_server(&args).await?;
@@ -79,17 +79,18 @@ async fn main() -> anyhow::Result<()> {
             }
             Commands::Debug { command } => match command {
                 DebugCommands::Send => {
-                    let mut ban_request = messages::BanRequest::default();
-                    ban_request.nonce = vec![1,2,3];
-                    ban_request.timestamp = 1234u64;
-                    ban_request.ip_address = String::from("4.4.4.4");
+                    let ban_request = messages::BanRequest {
+                        nonce : vec![1,2,3],
+                        timestamp : 1234u64,
+                        ip_address : String::from("4.4.4.4"),
+                    };
                     let ban_request = ban_request.encode_to_vec();
 
                     let message_hmac = blake3::keyed_hash(&hmac_key, ban_request.as_slice());
                     let message_hmac = message_hmac.as_slice();
 
                     let mut packet = Vec::<u8>::new();
-                    packet.extend_from_slice(&message_hmac[..]);
+                    packet.extend_from_slice(message_hmac);
                     packet.extend_from_slice(ban_request.as_slice());
 
                     let remote_addr = "127.0.0.1:9999".parse::<SocketAddr>()?;
