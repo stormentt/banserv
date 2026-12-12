@@ -1,11 +1,8 @@
 use crate::messages::BanRequest;
 
-use std::{
-    collections::HashMap,
-    net::SocketAddr,
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::{collections::HashMap, net::SocketAddr};
 
+use jiff::{SignedDuration, Timestamp, Unit};
 use prost::Message;
 use tokio::net::UdpSocket;
 
@@ -21,15 +18,12 @@ pub async fn start_server(args: &StartServerArgs) -> anyhow::Result<()> {
     handle_recv(sock, args.hmac_key).await
 }
 
-async fn handle_recv(
-    sock: UdpSocket,
-    hmac_key: [u8; 32],
-) -> anyhow::Result<()> {
+async fn handle_recv(sock: UdpSocket, hmac_key: [u8; 32]) -> anyhow::Result<()> {
     let mut seen_nonces = HashMap::<u32, ()>::default();
     let mut buf = [0; 128];
     loop {
         let (len, _) = sock.recv_from(&mut buf).await?;
-        if len < HMAC_LENGTH {
+        if len < HMAC_LENGTH + 1 {
             continue;
         }
 
@@ -51,12 +45,21 @@ async fn handle_recv(
             continue;
         }
 
-        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
-        if now.abs_diff(ban_request.timestamp) > 15 {
+        let now = Timestamp::now();
+        let request_timestamp: Timestamp = match ban_request.timestamp.parse() {
+            Ok(ts) => ts,
+            Err(_) => continue,
+        };
+
+        if request_timestamp > now {
+            continue;
+        }
+        if now.duration_since(request_timestamp) > SignedDuration::new(15, 0) {
             continue;
         }
 
-        println!("ban ip {}", ban_request.ip_address);
+        let now = Timestamp::now().round(Unit::Second)?;
+        println!("{} ban {}", now, ban_request.ip_address);
         seen_nonces.insert(ban_request.nonce, ());
     }
 }

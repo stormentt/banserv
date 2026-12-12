@@ -1,16 +1,18 @@
 use anyhow::anyhow;
 use base64::prelude::*;
 use clap::{Parser, Subcommand};
+use jiff::Timestamp;
 use prost::Message;
 use rand::Rng;
 use serde::Deserialize;
 use std::{
-    fs, net::{IpAddr, SocketAddr}, time::{SystemTime, UNIX_EPOCH},
+    fs,
+    net::{IpAddr, SocketAddr},
 };
 use tokio::net::UdpSocket;
 
-mod server;
 pub mod messages;
+mod server;
 
 #[derive(Parser)]
 #[command()]
@@ -21,18 +23,21 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Generate an hmac key suitable for config.toml
     GenerateHMACKey,
+    /// Send a ban request
     Ban {
+        /// Send a ban request for this ip address (v4 or v6)
         #[arg(long)]
         ip_address: String,
-    }
+    },
 }
 
 #[derive(Deserialize)]
 struct Config {
     hmac_key: String,
     remote_address: Option<SocketAddr>,
-    listen_address: Option<SocketAddr>
+    listen_address: Option<SocketAddr>,
 }
 
 #[tokio::main]
@@ -63,7 +68,7 @@ async fn main() -> anyhow::Result<()> {
     match &cli.command {
         None => {
             if config.listen_address.is_none() {
-                return Err(anyhow!("no listen_address provided in config"))
+                return Err(anyhow!("no listen_address provided in config"));
             }
 
             let args = server::StartServerArgs {
@@ -82,13 +87,15 @@ async fn main() -> anyhow::Result<()> {
             }
             Commands::Ban { ip_address } => {
                 if config.remote_address.is_none() {
-                    return Err(anyhow!("no remote_address provided in config"))
+                    return Err(anyhow!("no remote_address provided in config"));
                 }
 
                 let ip_address = ip_address.parse::<IpAddr>()?;
                 let ban_request = messages::BanRequest {
                     nonce: rand::random(),
-                    timestamp: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+                    timestamp: Timestamp::now()
+                        .checked_sub(jiff::Span::new().seconds(14))?
+                        .to_string(),
                     ip_address: ip_address.to_string(),
                 };
                 let ban_request = ban_request.encode_to_vec();
