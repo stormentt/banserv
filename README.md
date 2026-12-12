@@ -2,7 +2,7 @@
 banserv is a utility for banning ip addresses remotely with fail2ban or similar tools. banserv listens on an authenticated UDP socket for ban requests, and when it receives them it will emit a log line for fail2ban to parse.
 
 # Configuration
-Configuration is via toml. Banserv looks for a config.toml in its working directory.
+Configuration is via toml. Banserv reads /etc/banserv/config.toml
 
 ```toml
 # A 256 bit base64 encoded HMAC key. Use 'banserv generate-hmac-key' to generate one
