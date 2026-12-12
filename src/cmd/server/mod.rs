@@ -1,7 +1,11 @@
 use crate::messages::BanRequest;
 
-use std::{net::SocketAddr, sync::Arc};
-use base64::prelude::*;
+use std::{
+    collections::HashMap,
+    net::SocketAddr,
+    sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use prost::Message;
 use tokio::{net::UdpSocket, sync::mpsc};
@@ -24,7 +28,7 @@ pub async fn start_server(args: &StartServerArgs) -> anyhow::Result<()> {
 
     let (tx, rx) = mpsc::channel::<(Vec<u8>, SocketAddr)>(1_000);
 
-    let (stop_tx, mut stop_rx) = mpsc::channel(1);
+    let (_stop_tx, mut stop_rx) = mpsc::channel::<()>(1);
 
     let send_sock = sock.clone();
     let send_ctx = ServerCtx {
@@ -38,7 +42,7 @@ pub async fn start_server(args: &StartServerArgs) -> anyhow::Result<()> {
         sock: recv_sock,
         hmac_key: args.hmac_key,
     };
-    tokio::spawn(async move { handle_recv(recv_ctx, tx, stop_tx).await });
+    tokio::spawn(async move { handle_recv(recv_ctx, tx).await });
 
     stop_rx.recv().await;
 
@@ -59,50 +63,40 @@ async fn handle_send(
 async fn handle_recv(
     ctx: ServerCtx,
     _tx: mpsc::Sender<(Vec<u8>, SocketAddr)>,
-    stop_tx: mpsc::Sender<()>,
 ) -> anyhow::Result<()> {
-    let mut count = 0;
+    let mut seen_nonces = HashMap::<u32, ()>::default();
 
     let mut buf = [0; 1024];
     loop {
         let (len, _addr) = ctx.sock.recv_from(&mut buf).await?;
         if len < HMAC_LENGTH {
-            println!("received bad message: message length too short");
             continue;
         }
 
-        println!("whole message: {:?}", &buf[0..len]);
-
-        let hmac_key_b64 = BASE64_STANDARD.encode(ctx.hmac_key);
-        println!("handle_recv: hmac key {}", hmac_key_b64);
-
         let message_mac = &buf[0..HMAC_LENGTH];
-        println!("message_mac: {:?}", message_mac);
         let message_mac = blake3::Hash::from_slice(message_mac)?;
 
         let message_contents = &buf[HMAC_LENGTH..len];
-        println!("message_contents: {:?}", message_contents);
         let computed_mac = blake3::keyed_hash(&ctx.hmac_key, message_contents);
 
         if message_mac != computed_mac {
-            println!("received bad message: MAC mismatch");
-            println!("{} != {}", message_mac.to_hex(), computed_mac.to_hex());
             continue;
         }
 
         let ban_request = match BanRequest::decode(message_contents) {
             Ok(ban_request) => ban_request,
-            Err(e) => { println!("encode error: {}", e); continue}
+            Err(_) => continue,
         };
-
-        println!("request to ban {}; nonce {:?}; timestamp {}", ban_request.ip_address, ban_request.nonce, ban_request.timestamp);
-
-        count += 1;
-        if count > 5 {
-            break;
+        if seen_nonces.contains_key(&ban_request.nonce) {
+            continue;
         }
-    }
 
-    stop_tx.send(()).await?;
-    Ok(())
+        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+        if now.abs_diff(ban_request.timestamp) > 15 {
+            continue;
+        }
+
+        println!("ban ip {}", ban_request.ip_address);
+        seen_nonces.insert(ban_request.nonce, ());
+    }
 }

@@ -4,6 +4,6 @@ package banserv.messages;
 
 message BanRequest {
   string  IpAddress  =  1;
-  bytes   Nonce      =  2;
+  uint32  Nonce      =  2;
   uint64  Timestamp  =  3;
 }

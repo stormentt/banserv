@@ -4,8 +4,12 @@ use clap::{Parser, Subcommand};
 use prost::Message;
 use rand::Rng;
 use serde::Deserialize;
+use std::{
+    fs,
+    net::SocketAddr,
+    time::{SystemTime, UNIX_EPOCH},
+};
 use tokio::net::UdpSocket;
-use std::{fs, net::SocketAddr};
 
 mod cmd;
 pub mod messages;
@@ -80,9 +84,9 @@ async fn main() -> anyhow::Result<()> {
             Commands::Debug { command } => match command {
                 DebugCommands::Send => {
                     let ban_request = messages::BanRequest {
-                        nonce : vec![1,2,3],
-                        timestamp : 1234u64,
-                        ip_address : String::from("4.4.4.4"),
+                        nonce: 1u32,
+                        timestamp: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs(),
+                        ip_address: String::from("4.4.4.4"),
                     };
                     let ban_request = ban_request.encode_to_vec();
 
