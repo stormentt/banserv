@@ -28,7 +28,9 @@ async fn handle_recv(sock: UdpSocket, hmac_key: [u8; 32]) -> anyhow::Result<()> 
         }
 
         let message_mac = &buf[0..HMAC_LENGTH];
-        let message_mac = blake3::Hash::from_slice(message_mac)?;
+        let Ok(message_mac) = blake3::Hash::from_slice(message_mac) else {
+            continue
+        };
 
         let message_contents = &buf[HMAC_LENGTH..len];
         let computed_mac = blake3::keyed_hash(&hmac_key, message_contents);
@@ -37,15 +39,13 @@ async fn handle_recv(sock: UdpSocket, hmac_key: [u8; 32]) -> anyhow::Result<()> 
             continue;
         }
 
-        let ban_request = match BanRequest::decode(message_contents) {
-            Ok(ban_request) => ban_request,
-            Err(_) => continue,
+        let Ok(ban_request) = BanRequest::decode(message_contents) else {
+            continue
         };
 
         let now = Timestamp::now();
-        let request_timestamp: Timestamp = match ban_request.timestamp.parse() {
-            Ok(ts) => ts,
-            Err(_) => continue,
+        let Ok(request_timestamp) = ban_request.timestamp.parse::<Timestamp>() else {
+            continue
         };
 
         if request_timestamp > now {
